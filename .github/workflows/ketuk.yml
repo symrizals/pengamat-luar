@@ -1,0 +1,25 @@
+name: ketuk-health
+# Pengamat luar (#94 A1, ACC Bang 23-Des): ketuk /health dari jaringan GitHub (di luar Tailscale & markas).
+# URL disimpan sebagai secret TARGET_URL, tidak dicetak. Status run (success/failure) = catatan naik/turun.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  ketuk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: ketuk
+        env:
+          TARGET_URL: ${{ secrets.TARGET_URL }}
+        run: |
+          set -u
+          T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          R=$(curl -sS -o /dev/null --max-time 20 -w '%{http_code} %{time_total} %{remote_ip}' "$TARGET_URL" 2>err.txt) || true
+          KODE=${R%% *}
+          E=$(head -c 200 err.txt | tr '\n' ' ' | sed 's#https\?://[^ ]*#<url>#g')
+          echo "waktu=$T kode=${KODE:-000} detail=${R#* } galat=${E}"
+          echo "| $T | ${KODE:-000} | ${R#* } | ${E} |" >> "$GITHUB_STEP_SUMMARY"
+          [ "${KODE:-000}" = "200" ]
